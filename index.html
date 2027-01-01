@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>Returneye — Return tracking</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #102a43; background: #f3f6f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #102a43; color: white; padding: 1rem; }
+    .top, main { width: min(100% - 2rem, 960px); margin: auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    nav { display: flex; gap: .5rem; }
+    button, input, select { font: inherit; }
+    button, select, input[type="search"] { min-height: 46px; border-radius: 8px; }
+    button { border: 0; padding: .65rem 1rem; background: #087e8b; color: white; font-weight: 650; cursor: pointer; }
+    button:hover { background: #066873; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f2c14e; outline-offset: 2px; }
+    nav button { background: transparent; border: 1px solid #91a6b8; }
+    nav button[aria-pressed="true"] { background: white; border-color: white; color: #102a43; }
+    main { padding: 1.5rem 0 3rem; }
+    h2 { margin: 0 0 .4rem; }
+    p { color: #526579; }
+    .panel { background: white; border: 1px solid #d7e0e7; border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
+    .scan-panel { text-align: center; padding: 2rem 1.25rem; }
+    .scan-icon { font-size: 2.4rem; margin: .25rem 0; }
+    .scan-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin: 1.25rem 0; }
+    .scan-actions button { min-width: 190px; }
+    #camera-preview { display: block; width: min(100%, 560px); max-height: 55vh; margin: 1rem auto; border-radius: 10px; background: #102a43; object-fit: cover; }
+    #camera-status { min-height: 1.5em; margin: .5rem 0; }
+    .scan-form, .search-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+    .scan-form { max-width: 650px; margin: 1.25rem auto 0; text-align: left; }
+    label { display: grid; flex: 1 1 190px; gap: .35rem; font-weight: 600; }
+    select, input[type="search"], input[type="email"], input[type="password"] { width: 100%; min-height: 46px; padding: .6rem .75rem; color: #102a43; border: 1px solid #8295a6; border-radius: 8px; background: white; }
+    .scan-form button, .search-form button, .auth-form button { flex: 1 1 150px; }
+    .auth-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; max-width: 650px; margin-top: 1rem; }
+    .list-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+    .list-controls label { flex: 1 1 180px; }
+    #auth-panel { text-align: left; }
+    #auth-panel > button { margin-top: .75rem; background: #526579; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    #toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 3; width: max-content; max-width: calc(100% - 2rem); background: #102a43; color: white; padding: .8rem 1rem; border-radius: 8px; box-shadow: 0 4px 18px #102a4340; }
+    #toast[hidden], [hidden] { display: none !important; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; text-align: left; }
+    th, td { padding: .75rem; border-bottom: 1px solid #d7e0e7; }
+    th { font-size: .9rem; }
+    td button { min-height: 38px; padding: .4rem .8rem; }
+    .empty { color: #526579; text-align: center; padding: 1.5rem; }
+    @media (max-width: 520px) {
+      .top { align-items: flex-start; flex-direction: column; }
+      nav { width: 100%; }
+      nav button { flex: 1; }
+      .scan-form button { flex-basis: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <h1>Returneye</h1>
+      <nav aria-label="App mode">
+        <button id="scan-tab" type="button" aria-pressed="true">Scan</button>
+        <button id="pc-tab" type="button" aria-pressed="false">PC</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="auth-panel" class="panel" aria-labelledby="auth-heading">
+      <h2 id="auth-heading">Sign in</h2>
+      <p id="auth-message">Sign in or create an account to use Returneye.</p>
+      <form id="auth-form" class="auth-form">
+        <label id="name-field" hidden>Name
+          <input id="auth-name" type="text" autocomplete="name">
+        </label>
+        <label>Email
+          <input id="auth-email" type="email" autocomplete="email" required>
+        </label>
+        <label>Password
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required>
+        </label>
+        <button id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <button id="auth-mode-toggle" type="button">Create an account</button>
+      <div id="signed-in-view" hidden>
+        <p>Signed in as <strong id="signed-in-email"></strong></p>
+        <button id="sign-out" type="button">Sign out</button>
+      </div>
+    </section>
+    <div id="app-content" hidden>
+    <section id="scan-view">
+      <input id="scanner" class="visually-hidden" type="text" inputmode="none" autocomplete="off" aria-label="Scanner input">
+      <div class="panel scan-panel">
+        <div class="scan-icon" aria-hidden="true">▦</div>
+        <h2>Scan a return</h2>
+        <p>Use your camera or a handheld barcode scanner.</p>
+        <div class="scan-actions">
+          <button id="camera-toggle" type="button">Scan with camera</button>
+        </div>
+        <video id="camera-preview" playsinline muted hidden aria-label="Live barcode camera preview"></video>
+        <p id="camera-status" aria-live="polite"></p>
+        <form id="details-form" class="scan-form" hidden>
+          <label>Condition
+            <select id="condition" required>
+              <option value="">Choose condition</option>
+              <option value="good">Good</option>
+              <option value="bad">Bad</option>
+              <option value="used">Used</option>
+            </select>
+          </label>
+          <label>Issue
+            <select id="issue" required>
+              <option value="">Choose issue</option>
+              <option value="wrong_item">Wrong item</option>
+              <option value="quality_issue">Quality issue</option>
+              <option value="logistics_damage">Logistics damage</option>
+            </select>
+          </label>
+          <button type="submit">Save return</button>
+        </form>
+      </div>
+    </section>
+    <section id="pc-view" hidden>
+      <div class="panel">
+        <h2>Find a return</h2>
+        <form id="search-form" class="search-form">
+          <label>Tracking number
+            <input id="search-input" type="search" required autocomplete="off" placeholder="Enter tracking number">
+          </label>
+          <button type="submit">Search</button>
+        </form>
+        <div id="search-results" class="table-wrap" aria-live="polite"></div>
+      </div>
+      <div class="panel">
+        <h2>Filter and sort</h2>
+        <div class="list-controls">
+          <label>Time period
+            <select id="duration-filter">
+              <option value="all">Any time</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="45">Last 45 days</option>
+            </select>
+          </label>
+          <label>Sort by
+            <select id="sort-order">
+              <option value="date-desc">Date: newest first</option>
+              <option value="date-asc">Date: oldest first</option>
+              <option value="condition-asc">Condition: A to Z</option>
+              <option value="condition-desc">Condition: Z to A</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Latest returns</h2>
+        <div id="recent-results" class="table-wrap" aria-live="polite"></div>
+      </div>
+    </section>
+    </div>
+  </main>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="importmap">
+    {
+      "imports": {
+        "@neon/neon-js": "https://esm.sh/@neon/neon-js@0.10.5",
+        "@neon/neon-js/auth": "https://esm.sh/@neon/neon-js@0.10.5/auth",
+        "@zxing/browser": "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm"
+      }
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

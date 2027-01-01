@@ -1,0 +1,26 @@
+name: Clean up old returns
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete returns older than 45 days
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then
+            echo "NEON_DATABASE_URL secret is required" >&2
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          psql "$NEON_DATABASE_URL" --set ON_ERROR_STOP=1 --command \
+            "DELETE FROM returns WHERE created_at < NOW() - INTERVAL '45 days';"
