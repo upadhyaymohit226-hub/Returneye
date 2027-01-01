@@ -180,6 +180,18 @@ function stopCamera(message = "") {
   cameraStatus.textContent = message;
 }
 
+async function loadBarcodeReader() {
+  try {
+    return await import("@zxing/browser");
+  } catch {
+    try {
+      return await import("https://esm.sh/@zxing/browser@0.1.5?bundle&target=es2020");
+    } catch {
+      throw new Error("Could not load the barcode scanner. Check your internet connection or content blocker, then reload Returneye.");
+    }
+  }
+}
+
 async function startCamera() {
   if (detecting) return;
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -192,7 +204,7 @@ async function startCamera() {
   cameraButton.textContent = "Opening camera…";
   cameraStatus.textContent = "Starting camera…";
   try {
-    const { BrowserMultiFormatReader } = await import("@zxing/browser");
+    const { BrowserMultiFormatReader } = await loadBarcodeReader();
     if (!detecting || attempt !== cameraAttempt) return;
     const reader = new BrowserMultiFormatReader();
     cameraPreview.hidden = false;
