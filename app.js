@@ -397,5 +397,9 @@ $("#search-form").addEventListener("submit", async (event) => {
 });
 
 window.addEventListener("load", () => {
-  updateAuthState().catch(showError);
+  updateAuthState().catch((error) => {
+    $("#auth-panel").hidden = false;
+    $("#auth-message").textContent = "Can't connect to Neon Auth. Check the deployed site's allowed origin in Neon Auth settings.";
+    showError(error);
+  });
 });
