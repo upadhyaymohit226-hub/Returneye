@@ -24,6 +24,7 @@ A lightweight return tracker built with static HTML and vanilla JavaScript. The 
 5. Configure Data API roles/RLS so each authenticated user has only the required `SELECT`, `INSERT`, and `UPDATE` access to `returns`. Client-side authentication is not a substitute for server-side authorization.
 
 Returneye stores condition values as `good`, `bad`, or `used`. Changing these choices does not rewrite existing rows; update old condition values separately if needed.
+Issue choices are Wrong item, Quality issue, Logistics damage, and No issue.
 
 ## Use Returneye
 

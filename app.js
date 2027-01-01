@@ -137,9 +137,15 @@ function tableMarkup(rows) {
   const table = document.createElement("table");
   table.innerHTML = "<thead><tr><th>Tracking number</th><th>Condition</th><th>Issue</th><th>Claim raised</th><th>Scan time</th></tr></thead>";
   const body = document.createElement("tbody");
+  const issueLabels = {
+    wrong_item: "Wrong item",
+    quality_issue: "Quality issue",
+    logistics_damage: "Logistics damage",
+    no_issue: "No issue"
+  };
   rows.forEach((row) => {
     const tr = document.createElement("tr");
-    [row.tracking_number, row.condition || "—", row.issue || "—"].forEach((value) => {
+    [row.tracking_number, row.condition || "—", issueLabels[row.issue] || row.issue || "—"].forEach((value) => {
       const td = document.createElement("td");
       td.textContent = value;
       tr.append(td);
