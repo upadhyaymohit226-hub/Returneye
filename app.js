@@ -7,7 +7,6 @@ const CONFIG = {
 const authClient = createAuthClient(CONFIG.authUrl);
 
 const $ = (selector) => document.querySelector(selector);
-const scanner = $("#scanner");
 const toast = $("#toast");
 const cameraButton = $("#camera-toggle");
 const cameraPreview = $("#camera-preview");
@@ -17,10 +16,7 @@ const conditionSelect = $("#condition");
 const issueSelect = $("#issue");
 let pendingReturn = null;
 let scanLocked = false;
-let lastScan = { value: "", time: 0 };
 let toastTimer;
-let cameraStream = null;
-let cameraFrame = 0;
 let detecting = false;
 let zxingControls = null;
 let cameraAttempt = 0;
@@ -80,18 +76,13 @@ async function updateAuthState() {
   if (error) throw new Error(error.message || "Could not retrieve the Neon session.");
   const session = data?.session;
   const authenticated = Boolean(session?.token);
-  $("#auth-form").hidden = authenticated;
-  $("#auth-mode-toggle").hidden = authenticated;
-  $("#signed-in-view").hidden = !authenticated;
+  $("#auth-panel").hidden = authenticated;
   $("#app-content").hidden = !authenticated;
-  $("nav").hidden = !authenticated;
+  $("#app-nav").hidden = !authenticated;
+  $("#account-controls").hidden = !authenticated;
   if (authenticated) {
-    $("#signed-in-email").textContent = data.user?.email || session.user?.email || "Signed-in user";
-    $("#auth-message").textContent = "Your account is connected.";
+    $("#account-email").textContent = data.user?.email || session.user?.email || "Signed-in";
     loadRecent();
-    scanner.focus();
-  } else {
-    $("#auth-message").textContent = "Sign in or create an account to use Returneye.";
   }
   return authenticated;
 }
@@ -131,9 +122,9 @@ $("#auth-form").addEventListener("submit", async (event) => {
 
 $("#sign-out").addEventListener("click", async () => {
   try {
+    stopCamera();
     const result = await authClient.signOut();
     if (result?.error) throw new Error(result.error.message || "Could not sign out.");
-    $("#app-content").hidden = true;
     await updateAuthState();
     notify("Signed out.");
   } catch (error) {
@@ -178,35 +169,17 @@ function renderRows(container, rows) {
 function stopCamera(message = "") {
   cameraAttempt++;
   detecting = false;
-  cancelAnimationFrame(cameraFrame);
   if (zxingControls) zxingControls.stop();
   zxingControls = null;
-  if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
-  cameraStream = null;
+  const stream = cameraPreview.srcObject;
+  if (stream) stream.getTracks().forEach((track) => track.stop());
   cameraPreview.srcObject = null;
   cameraPreview.hidden = true;
-  cameraButton.textContent = "Scan with camera";
+  cameraButton.disabled = Boolean(pendingReturn);
+  cameraButton.textContent = "Start camera scan";
   cameraStatus.textContent = message;
 }
 
-async function detectBarcode() {
-  if (!detecting || !cameraStream) return;
-  try {
-    const [barcode] = await cameraDetector.detect(cameraPreview);
-    if (barcode?.rawValue) {
-      stopCamera("Barcode detected.");
-      await handleScan(barcode.rawValue);
-      return;
-    }
-  } catch (error) {
-    stopCamera("Camera scanning stopped.");
-    showError(error);
-    return;
-  }
-  if (detecting) cameraFrame = requestAnimationFrame(detectBarcode);
-}
-
-let cameraDetector;
 async function startCamera() {
   if (detecting) return;
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -215,52 +188,36 @@ async function startCamera() {
   }
   const attempt = ++cameraAttempt;
   detecting = true;
-  cameraButton.textContent = "Stop camera";
+  cameraButton.disabled = true;
+  cameraButton.textContent = "Opening camera…";
   cameraStatus.textContent = "Starting camera…";
   try {
+    const { BrowserMultiFormatReader } = await import("@zxing/browser");
+    if (!detecting || attempt !== cameraAttempt) return;
+    const reader = new BrowserMultiFormatReader();
     cameraPreview.hidden = false;
-    if ("BarcodeDetector" in window) {
-      const formats = await window.BarcodeDetector.getSupportedFormats();
-      if (!detecting || attempt !== cameraAttempt) return;
-      const supportedFormats = ["code_128", "code_39", "ean_13", "ean_8", "itf", "upc_a", "upc_e"]
-        .filter((format) => formats.includes(format));
-      if (!supportedFormats.length) throw new Error("This browser cannot detect common tracking barcode formats.");
-      cameraDetector = new window.BarcodeDetector({ formats: supportedFormats });
-      cameraStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: "environment" } }
-      });
-      if (!detecting || attempt !== cameraAttempt) {
-        cameraStream.getTracks().forEach((track) => track.stop());
-        cameraStream = null;
-        return;
-      }
-      cameraPreview.srcObject = cameraStream;
-      await cameraPreview.play();
-      if (!detecting || attempt !== cameraAttempt) return;
-      cameraStatus.textContent = "Point the camera at the return label barcode.";
-      cameraFrame = requestAnimationFrame(detectBarcode);
-    } else {
-      const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      if (!detecting || attempt !== cameraAttempt) return;
-      const reader = new BrowserMultiFormatReader();
-      const controls = await reader.decodeFromVideoDevice(undefined, cameraPreview, (result, error, controls) => {
-        if (!result || !detecting) return;
-        const trackingNumber = result.getText();
-        zxingControls = controls;
-        stopCamera("Barcode detected.");
-        handleScan(trackingNumber);
-      });
-      if (!detecting || attempt !== cameraAttempt) controls.stop();
-      else {
-        zxingControls = controls;
-        cameraStatus.textContent = "Point the camera at the return label barcode.";
-      }
+    zxingControls = await reader.decodeFromConstraints({
+      audio: false,
+      video: { facingMode: { ideal: "environment" } }
+    }, cameraPreview, (result, error, controls) => {
+      if (!result || !detecting) return;
+      zxingControls = controls;
+      stopCamera("Barcode detected.");
+      handleScan(result.getText());
+    });
+    if (!detecting || attempt !== cameraAttempt) {
+      zxingControls?.stop();
+      return;
     }
+    cameraButton.disabled = false;
+    cameraButton.textContent = "Stop camera";
+    cameraStatus.textContent = "Point the rear camera at the package barcode.";
   } catch (error) {
     if (attempt === cameraAttempt) {
       stopCamera();
       showError(error);
+    } else {
+      cameraButton.disabled = false;
     }
   }
 }
@@ -296,13 +253,11 @@ function buildListQuery({ trackingNumber, limit } = {}) {
     const from = new Date(Date.now() - Number(duration) * 24 * 60 * 60 * 1000).toISOString();
     params.set("created_at", `gte.${from}`);
   }
+  const condition = $("#condition-filter").value;
+  if (condition !== "all") params.set("condition", `eq.${condition}`);
   if (trackingNumber) params.set("tracking_number", `eq.${trackingNumber}`);
   const sort = $("#sort-order").value;
-  const order = limit
-    ? "created_at.desc"
-    : sort.startsWith("condition")
-      ? `condition.${sort.endsWith("asc") ? "asc" : "desc"}.nullslast,created_at.desc`
-      : `created_at.${sort.endsWith("asc") ? "asc" : "desc"}`;
+  const order = limit || sort === "date-desc" ? "created_at.desc" : "created_at.asc";
   params.set("order", order);
   if (limit) params.set("limit", String(limit));
   return `/returns?${params}`;
@@ -311,12 +266,7 @@ function buildListQuery({ trackingNumber, limit } = {}) {
 function sortRows(rows) {
   const sort = $("#sort-order").value;
   if (sort === "date-asc") return rows.slice().reverse();
-  if (!sort.startsWith("condition")) return rows;
-  const direction = sort.endsWith("asc") ? 1 : -1;
-  return rows.slice().sort((left, right) => {
-    const conditionOrder = (left.condition || "").localeCompare(right.condition || "") * direction;
-    return conditionOrder || new Date(right.created_at) - new Date(left.created_at);
-  });
+  return rows;
 }
 
 async function loadRecent() {
@@ -350,22 +300,22 @@ async function refreshReturnLists() {
 }
 
 $("#duration-filter").addEventListener("change", refreshReturnLists);
+$("#condition-filter").addEventListener("change", refreshReturnLists);
 $("#sort-order").addEventListener("change", refreshReturnLists);
 
 $("#scan-tab").addEventListener("click", () => {
   $("#scan-view").hidden = false;
-  $("#pc-view").hidden = true;
+  $("#home-view").hidden = true;
   $("#scan-tab").setAttribute("aria-pressed", "true");
-  $("#pc-tab").setAttribute("aria-pressed", "false");
-  scanner.focus();
+  $("#home-tab").setAttribute("aria-pressed", "false");
 });
 
-$("#pc-tab").addEventListener("click", () => {
+$("#home-tab").addEventListener("click", () => {
   stopCamera();
   $("#scan-view").hidden = true;
-  $("#pc-view").hidden = false;
+  $("#home-view").hidden = false;
   $("#scan-tab").setAttribute("aria-pressed", "false");
-  $("#pc-tab").setAttribute("aria-pressed", "true");
+  $("#home-tab").setAttribute("aria-pressed", "true");
   $("#search-input").focus();
   loadRecent();
 });
@@ -373,15 +323,23 @@ $("#pc-tab").addEventListener("click", () => {
 async function handleScan(rawTrackingNumber) {
   const trackingNumber = rawTrackingNumber.trim();
   if (!trackingNumber) return;
-  const now = Date.now();
-  if (lastScan.value === trackingNumber && now - lastScan.time < 2000) return;
-  lastScan = { value: trackingNumber, time: now };
   if (scanLocked) {
     notify("Finish the current return before scanning another.");
     return;
   }
   scanLocked = true;
   try {
+    const search = new URLSearchParams({
+      select: "id",
+      tracking_number: `eq.${trackingNumber}`,
+      limit: "1"
+    });
+    const existing = await request(`/returns?${search}`);
+    if (existing.length) {
+      scanLocked = false;
+      setScanFeedback(`Already received: ${trackingNumber}`, "duplicate");
+      return;
+    }
     const rows = await request("/returns", {
       method: "POST",
       headers: { Prefer: "return=representation" },
@@ -389,23 +347,22 @@ async function handleScan(rawTrackingNumber) {
     });
     if (!rows.length || rows[0].id == null) throw new Error("Return was created but no row ID was returned. Check Data API permissions.");
     pendingReturn = { id: rows[0].id, tracking_number: trackingNumber };
+    cameraButton.disabled = true;
+    cameraStatus.textContent = "Barcode found. Complete the return details.";
+    setScanFeedback(`Barcode scanned: ${trackingNumber}. Add condition and issue to finish.`, "info");
     detailsForm.hidden = false;
-    scanner.focus();
   } catch (error) {
     scanLocked = false;
     showError(error);
-    scanner.focus();
   }
 }
 
-scanner.addEventListener("keydown", async (event) => {
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  const trackingNumber = scanner.value;
-  scanner.value = "";
-  scanner.focus();
-  await handleScan(trackingNumber);
-});
+function setScanFeedback(message, state) {
+  const feedback = $("#scan-feedback");
+  feedback.textContent = message;
+  feedback.className = `scan-feedback ${state}`;
+  feedback.hidden = false;
+}
 
 detailsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -419,11 +376,13 @@ detailsForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({ condition: conditionSelect.value, issue: issueSelect.value })
     });
     notify(`Saved: ${saved.tracking_number}`);
+    setScanFeedback(`Done — package received: ${saved.tracking_number}`, "success");
     pendingReturn = null;
     scanLocked = false;
     detailsForm.reset();
     detailsForm.hidden = true;
-    scanner.focus();
+    cameraButton.disabled = false;
+    loadRecent();
   } catch (error) {
     showError(error);
   } finally {

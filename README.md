@@ -25,11 +25,14 @@ A lightweight return tracker built with static HTML and vanilla JavaScript. The 
 
 Returneye stores condition values as `good`, `bad`, or `used`. Changing these choices does not rewrite existing rows; update old condition values separately if needed.
 
+## Use Returneye
+
+- **Scan** opens the phone-camera barcode scanner. A new scan is checked against existing tracking numbers before it is saved. Complete condition and issue to see the green received confirmation; duplicate tracking numbers show “Already received” and are not inserted again.
+- **Home** shows the data, with tracking-number search, Good/Bad/Used condition filters, date-range filters, date sorting, and the latest 20 records.
+
 ## Deploy to GitHub Pages
 
-Push the files to a GitHub repository, then open **Settings → Pages** and publish from the desired branch and folder (usually `/(root)`). Visit the published HTTPS URL, allow camera access, and use **Scan with camera**; a handheld HID scanner is also supported. Camera decoding uses the native BarcodeDetector API where available and ZXing as a browser fallback.
-
-In PC mode, use **Filter and sort** to limit results to the last 7, 30, or 45 days, or sort by scan date or condition. The controls apply to both search results and the latest 20 returns.
+Push the files to a GitHub repository, then open **Settings → Pages** and publish from the desired branch and folder (usually `/(root)`). Visit the published HTTPS URL and allow camera access. The scanner uses ZXing with the rear-facing camera preference for mobile browser compatibility; camera permission requires HTTPS (localhost is allowed for development).
 
 ## Configure cleanup
 
