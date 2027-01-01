@@ -233,7 +233,6 @@ async function startCamera() {
         BarcodeFormat.UPC_EAN_EXTENSION,
         BarcodeFormat.DATA_MATRIX
       ]],
-      [DecodeHintType.TRY_HARDER, true]
     ]);
     const reader = new BrowserMultiFormatReader(hints, {
       delayBetweenScanAttempts: 250,
