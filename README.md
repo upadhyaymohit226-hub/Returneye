@@ -27,7 +27,7 @@ Returneye stores condition values as `good`, `bad`, or `used`. Changing these ch
 
 ## Use Returneye
 
-- **Scan** opens the phone-camera barcode scanner. ZXing is loaded from jsDelivr with an esm.sh fallback. A new scan is checked against existing tracking numbers before it is saved. Complete condition and issue to see the green received confirmation; duplicate tracking numbers show “Already received” and are not inserted again.
+- **Scan** opens the phone-camera barcode scanner. ZXing is loaded from jsDelivr with an esm.sh fallback, prioritizes common shipping barcode formats, and retries with a higher-effort decode. A new scan is checked against existing tracking numbers before it is saved. Complete condition and issue to see the green received confirmation; duplicate tracking numbers show “Already received” and are not inserted again.
 - **Home** shows the data, with tracking-number search, Good/Bad/Used condition filters, date-range filters, date sorting, and the latest 20 records.
 
 ## Deploy to GitHub Pages

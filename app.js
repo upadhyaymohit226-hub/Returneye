@@ -182,10 +182,18 @@ function stopCamera(message = "") {
 
 async function loadBarcodeReader() {
   try {
-    return await import("@zxing/browser");
+    const [browser, library] = await Promise.all([
+      import("@zxing/browser"),
+      import("@zxing/library")
+    ]);
+    return { ...browser, DecodeHintType: library.DecodeHintType };
   } catch {
     try {
-      return await import("https://esm.sh/@zxing/browser@0.1.5?bundle&target=es2020");
+      const [browser, library] = await Promise.all([
+        import("https://esm.sh/@zxing/browser@0.1.5?bundle&target=es2020"),
+        import("https://esm.sh/@zxing/library@0.21.0?bundle&target=es2020")
+      ]);
+      return { ...browser, DecodeHintType: library.DecodeHintType };
     } catch {
       throw new Error("Could not load the barcode scanner. Check your internet connection or content blocker, then reload Returneye.");
     }
@@ -204,13 +212,41 @@ async function startCamera() {
   cameraButton.textContent = "Opening camera…";
   cameraStatus.textContent = "Starting camera…";
   try {
-    const { BrowserMultiFormatReader } = await loadBarcodeReader();
+    const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } = await loadBarcodeReader();
     if (!detecting || attempt !== cameraAttempt) return;
-    const reader = new BrowserMultiFormatReader();
+    const hints = new Map([
+      [DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.CODE_93,
+        BarcodeFormat.ITF,
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.PDF_417,
+        BarcodeFormat.RSS_14,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+        BarcodeFormat.QR_CODE,
+        BarcodeFormat.AZTEC,
+        BarcodeFormat.CODABAR,
+        BarcodeFormat.MAXICODE,
+        BarcodeFormat.UPC_EAN_EXTENSION,
+        BarcodeFormat.DATA_MATRIX
+      ]],
+      [DecodeHintType.TRY_HARDER, true]
+    ]);
+    const reader = new BrowserMultiFormatReader(hints, {
+      delayBetweenScanAttempts: 250,
+      delayBetweenScanSuccess: 250
+    });
     cameraPreview.hidden = false;
     zxingControls = await reader.decodeFromConstraints({
       audio: false,
-      video: { facingMode: { ideal: "environment" } }
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      }
     }, cameraPreview, (result, error, controls) => {
       if (!result || !detecting) return;
       zxingControls = controls;
@@ -223,7 +259,7 @@ async function startCamera() {
     }
     cameraButton.disabled = false;
     cameraButton.textContent = "Stop camera";
-    cameraStatus.textContent = "Point the rear camera at the package barcode.";
+    cameraStatus.textContent = "Center the barcode, hold steady, and move closer until it looks sharp.";
   } catch (error) {
     if (attempt === cameraAttempt) {
       stopCamera();
