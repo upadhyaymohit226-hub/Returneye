@@ -35,6 +35,10 @@ Issue choices are Wrong item, Quality issue, Logistics damage, and No issue.
 
 Push the files to a GitHub repository, then open **Settings → Pages** and publish from the desired branch and folder (usually `/(root)`). Visit the published HTTPS URL and allow camera access. The scanner uses ZXing with the rear-facing camera preference for mobile browser compatibility; camera permission requires HTTPS (localhost is allowed for development).
 
+## Install on Android
+
+After deploying to GitHub Pages over HTTPS, open the site in Chrome on your Android phone. Open the browser menu and choose **Install app** or **Add to Home screen**. Returneye opens from its home-screen icon in a standalone window. The app still uses the website and requires an internet connection; it does not cache sign-in or return data for offline use.
+
 ## Configure cleanup
 
 In the repository, open **Settings → Secrets and variables → Actions** and add the `NEON_DATABASE_URL` secret using the database connection string for the same Neon database. Do not put this connection string in `app.js`.
