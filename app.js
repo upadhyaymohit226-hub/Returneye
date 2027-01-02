@@ -12,6 +12,8 @@ const cameraButton = $("#camera-toggle");
 const cameraPreview = $("#camera-preview");
 const cameraStatus = $("#camera-status");
 const detailsForm = $("#details-form");
+const manualTrackingForm = $("#manual-tracking-form");
+const manualTrackingInput = $("#manual-tracking-number");
 const conditionSelect = $("#condition");
 const issueSelect = $("#issue");
 let pendingReturn = null;
@@ -122,7 +124,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
 
 $("#sign-out").addEventListener("click", async () => {
   try {
-    stopCamera();
+    discardPendingReturn();
     const result = await authClient.signOut();
     if (result?.error) throw new Error(result.error.message || "Could not sign out.");
     await updateAuthState();
@@ -373,7 +375,7 @@ $("#home-tab").addEventListener("click", () => {
   loadRecent();
 });
 
-async function handleScan(rawTrackingNumber) {
+async function handleScan(rawTrackingNumber, source = "barcode") {
   const trackingNumber = rawTrackingNumber.trim();
   if (!trackingNumber) return;
   if (scanLocked) {
@@ -393,16 +395,17 @@ async function handleScan(rawTrackingNumber) {
       setScanFeedback(`Already received: ${trackingNumber}`, "duplicate");
       return;
     }
-    const rows = await request("/returns", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ tracking_number: trackingNumber, condition: null, issue: null })
-    });
-    if (!rows.length || rows[0].id == null) throw new Error("Return was created but no row ID was returned. Check Data API permissions.");
-    pendingReturn = { id: rows[0].id, tracking_number: trackingNumber };
+    pendingReturn = { tracking_number: trackingNumber };
     cameraButton.disabled = true;
-    cameraStatus.textContent = "Barcode found. Complete the return details.";
-    setScanFeedback(`Barcode scanned: ${trackingNumber}. Add condition and issue to finish.`, "info");
+    manualTrackingForm.hidden = true;
+    cameraStatus.textContent = source === "manual"
+      ? "Tracking number entered. Complete the return details."
+      : "Barcode found. Complete the return details.";
+    setScanFeedback(
+      `${source === "manual" ? "Tracking number entered" : "Barcode scanned"}: ${trackingNumber}. Add condition and issue to finish.`,
+      "info"
+    );
+    detailsForm.reset();
     detailsForm.hidden = false;
   } catch (error) {
     scanLocked = false;
@@ -417,30 +420,72 @@ function setScanFeedback(message, state) {
   feedback.hidden = false;
 }
 
+function discardPendingReturn(showMessage = false) {
+  stopCamera();
+  pendingReturn = null;
+  scanLocked = false;
+  detailsForm.reset();
+  detailsForm.hidden = true;
+  manualTrackingForm.reset();
+  manualTrackingForm.hidden = false;
+  cameraButton.disabled = false;
+  cameraStatus.textContent = "";
+  if (showMessage) setScanFeedback("Return canceled. Nothing was saved.", "info");
+}
+
+manualTrackingForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const trackingNumber = manualTrackingInput.value.trim();
+  if (!trackingNumber) {
+    manualTrackingInput.setCustomValidity("Enter a tracking number.");
+    manualTrackingInput.reportValidity();
+    return;
+  }
+  manualTrackingInput.setCustomValidity("");
+  handleScan(trackingNumber, "manual");
+});
+
 detailsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!pendingReturn || !detailsForm.reportValidity()) return;
   const saved = pendingReturn;
-  const submitButton = detailsForm.querySelector("button");
+  const submitButton = detailsForm.querySelector('button[type="submit"]');
   submitButton.disabled = true;
   try {
-    await request(`/returns?id=eq.${encodeURIComponent(saved.id)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ condition: conditionSelect.value, issue: issueSelect.value })
+    const rows = await request("/returns", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        tracking_number: saved.tracking_number,
+        condition: conditionSelect.value,
+        issue: issueSelect.value,
+        claim_raised: false
+      })
     });
+    if (!rows.length || rows[0].id == null) {
+      throw new Error("Return was not saved. Check Data API permissions and try again.");
+    }
     notify(`Saved: ${saved.tracking_number}`);
     setScanFeedback(`Done — package received: ${saved.tracking_number}`, "success");
     pendingReturn = null;
     scanLocked = false;
     detailsForm.reset();
     detailsForm.hidden = true;
+    manualTrackingForm.reset();
+    manualTrackingForm.hidden = false;
     cameraButton.disabled = false;
+    cameraStatus.textContent = "";
     loadRecent();
   } catch (error) {
     showError(error);
   } finally {
     submitButton.disabled = false;
   }
+});
+
+$("#cancel-return").addEventListener("click", () => {
+  if (!pendingReturn) return;
+  discardPendingReturn(true);
 });
 
 $("#search-form").addEventListener("submit", async (event) => {

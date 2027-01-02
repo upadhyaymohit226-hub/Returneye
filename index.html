@@ -23,6 +23,7 @@
     button, select, input[type="search"] { min-height: 46px; border-radius: 8px; }
     button { border: 0; padding: .65rem 1rem; background: #087e8b; color: white; font-weight: 650; cursor: pointer; }
     button:hover { background: #066873; }
+    #cancel-return { background: #526579; }
     button:disabled { opacity: .6; cursor: wait; }
     button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f2c14e; outline-offset: 2px; }
     nav button { background: transparent; color: #526579; }
@@ -43,8 +44,9 @@
     .scan-feedback.info { color: #24527a; background: #eaf4fc; border: 1px solid #bed9ef; }
     .scan-form, .search-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
     .scan-form { max-width: 650px; margin: 1.25rem auto 0; text-align: left; }
+    .manual-tracking-form { margin-top: .75rem; }
     label { display: grid; flex: 1 1 190px; gap: .35rem; font-weight: 600; }
-    select, input[type="search"], input[type="email"], input[type="password"] { width: 100%; min-height: 46px; padding: .6rem .75rem; color: #102a43; border: 1px solid #8295a6; border-radius: 8px; background: white; }
+    select, input[type="search"], input[type="text"], input[type="email"], input[type="password"] { width: 100%; min-height: 46px; padding: .6rem .75rem; color: #102a43; border: 1px solid #8295a6; border-radius: 8px; background: white; }
     .scan-form button, .search-form button, .auth-form button { flex: 1 1 150px; }
     .auth-layout { display: grid; grid-template-columns: 1fr 1fr; max-width: 900px; min-height: 510px; margin: 3vh auto; overflow: hidden; border: 1px solid #e1e8f0; border-radius: 20px; background: white; box-shadow: 0 24px 70px #1a365014; }
     .auth-story { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(1.5rem, 4vw, 3rem); color: white; background: radial-gradient(circle at 85% 20%, #2394a0, transparent 34%), linear-gradient(145deg, #102a43, #164e63); }
@@ -135,6 +137,12 @@
         <div class="scan-actions">
           <button id="camera-toggle" type="button">Start camera scan</button>
         </div>
+        <form id="manual-tracking-form" class="scan-form manual-tracking-form">
+          <label>Tracking number
+            <input id="manual-tracking-number" type="text" autocomplete="off" spellcheck="false" required>
+          </label>
+          <button type="submit">Enter tracking number</button>
+        </form>
         <video id="camera-preview" playsinline muted hidden aria-label="Live barcode camera preview"></video>
         <p id="camera-status" aria-live="polite"></p>
         <div id="scan-feedback" class="scan-feedback" role="status" aria-live="polite" hidden></div>
@@ -157,6 +165,7 @@
             </select>
           </label>
           <button type="submit">Save return</button>
+          <button id="cancel-return" type="button">Cancel return</button>
         </form>
       </div>
     </section>
